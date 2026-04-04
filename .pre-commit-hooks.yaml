@@ -1,0 +1,7 @@
+- id: agent-memory-guard
+  name: Agent Memory Guard
+  description: Scan AI agent memory for PII, secrets, and sensitive data
+  entry: npx agent-memory-guard ci
+  language: node
+  always_run: true
+  pass_filenames: false

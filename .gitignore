@@ -1,0 +1,30 @@
+node_modules/
+dist/
+_ref/
+.omc/
+*.tgz
+.DS_Store
+coverage/
+agent-memory-report.html
+
+# Sensitive — secrets, keys, credentials
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# AMG scan artifacts — may contain sensitive data summaries
+.amg/baseline.json
+.amg/scan-cache.json
+export-mapping*.json
+
+# Local agent config — user-specific permissions
+.claude/settings.local.json
+
+# Tests and fixtures (local dev only)
+test/
+
+# Logs
+*.log

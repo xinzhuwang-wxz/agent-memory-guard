@@ -1,0 +1,32 @@
+[
+  {
+    "id": "nextjs_public_env",
+    "type": "nextjs_public_env",
+    "label": "Next.js Public Environment Variable",
+    "regex": "NEXT_PUBLIC_[A-Z0-9_]+\\s*=\\s*[\"']?[^\\s\"']+[\"']?",
+    "severity": "medium",
+    "confidence": 0.75,
+    "contextWords": ["NEXT_PUBLIC_", "next.config", ".env.local"],
+    "recommendation": "Review whether this public variable exposes sensitive configuration. NEXT_PUBLIC_ variables are embedded in the client bundle."
+  },
+  {
+    "id": "nextauth_secret",
+    "type": "nextauth_secret",
+    "label": "NextAuth Secret",
+    "regex": "NEXTAUTH_SECRET\\s*=\\s*[\"']?[^\\s\"']{8,}[\"']?",
+    "severity": "critical",
+    "confidence": 0.95,
+    "contextWords": ["NEXTAUTH_SECRET", "nextauth", "next-auth"],
+    "recommendation": "NEXTAUTH_SECRET is used to encrypt session tokens. Remove from agent memory and rotate immediately."
+  },
+  {
+    "id": "nextauth_url",
+    "type": "nextauth_url",
+    "label": "NextAuth URL",
+    "regex": "NEXTAUTH_URL\\s*=\\s*https?://[^\\s\"']+",
+    "severity": "low",
+    "confidence": 0.6,
+    "contextWords": ["NEXTAUTH_URL", "nextauth"],
+    "recommendation": "NEXTAUTH_URL exposes your application URL. Ensure this is intentionally stored in agent memory."
+  }
+]

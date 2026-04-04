@@ -1,0 +1,42 @@
+[
+  {
+    "id": "django_secret_key",
+    "type": "django_secret_key",
+    "label": "Django SECRET_KEY",
+    "regex": "SECRET_KEY\\s*=\\s*[\"'][^\"']{16,}[\"']",
+    "severity": "critical",
+    "confidence": 0.92,
+    "contextWords": ["SECRET_KEY", "django", "settings.py"],
+    "recommendation": "Django SECRET_KEY is used for cryptographic signing. Remove from agent memory and rotate immediately."
+  },
+  {
+    "id": "django_database_url",
+    "type": "django_database_url",
+    "label": "Django DATABASE_URL",
+    "regex": "DATABASE_URL\\s*=\\s*[\"']?(postgres|postgresql|mysql|sqlite)[^\\s\"']+[\"']?",
+    "severity": "high",
+    "confidence": 0.88,
+    "contextWords": ["DATABASE_URL", "django", "DATABASES"],
+    "recommendation": "DATABASE_URL contains database credentials. Remove from agent memory and use environment-based configuration."
+  },
+  {
+    "id": "django_allowed_hosts",
+    "type": "django_allowed_hosts",
+    "label": "Django ALLOWED_HOSTS",
+    "regex": "ALLOWED_HOSTS\\s*=\\s*\\[[^\\]]+\\]",
+    "severity": "info",
+    "confidence": 0.55,
+    "contextWords": ["ALLOWED_HOSTS", "django", "settings.py"],
+    "recommendation": "ALLOWED_HOSTS reveals your deployment hostnames. Verify this is intentionally stored in agent memory."
+  },
+  {
+    "id": "django_debug_true",
+    "type": "django_debug_true",
+    "label": "Django DEBUG=True in production config",
+    "regex": "DEBUG\\s*=\\s*True",
+    "severity": "high",
+    "confidence": 0.8,
+    "contextWords": ["DEBUG", "django", "settings.py"],
+    "recommendation": "DEBUG=True in production exposes stack traces and configuration. Ensure this is not present in production settings."
+  }
+]

@@ -1,0 +1,8 @@
+{
+  "preset": "balanced",
+  "failOn": [
+    "critical",
+    "high"
+  ],
+  "minimumSeverity": "medium"
+}

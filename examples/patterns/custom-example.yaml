@@ -1,0 +1,23 @@
+- id: my.custom_pattern
+  type: secret
+  label: My Custom Secret
+  regex: "my-secret-[a-zA-Z0-9]{32}"
+  severity: critical
+  confidence: 0.9
+  contextWords:
+    - secret
+    - key
+    - token
+  recommendation: Remove this custom secret from agent memory.
+
+- id: internal.api_key
+  type: api_key
+  label: Internal API Key
+  regex: "INTERNAL_[A-Z0-9]{16,32}"
+  severity: high
+  confidence: 0.85
+  contextWords:
+    - api
+    - key
+    - authorization
+  recommendation: Rotate this internal API key and remove it from agent memory.

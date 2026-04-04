@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.git/
+coverage/
+*.min.js
+package-lock.json
