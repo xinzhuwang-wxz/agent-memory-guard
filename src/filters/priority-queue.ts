@@ -10,6 +10,7 @@ const TYPE_WEIGHTS: Record<SourceType, number> = {
   'git-commit': 20,
   'vector-chroma': 20,
   'vector-pinecone': 20,
+  'vector-pgvector': 20,
 };
 
 export async function prioritizeSources(sources: MemorySource[]): Promise<MemorySource[]> {

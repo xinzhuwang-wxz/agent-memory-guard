@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-04-05 | Updated: 2026-04-05 -->
+<!-- Generated: 2026-04-05 | Updated: 2026-04-06 -->
 
 # src
 
@@ -15,8 +15,8 @@ Application source code for agent-memory-guard. Contains the CLI entry point, sc
 | `scanner.ts` | `Scanner` class — orchestrates source discovery → detection → post-processing → reporting |
 | `types.ts` | Core interfaces: `Finding`, `MemorySource`, `ScanOptions`, `ScanReport`, `RiskScore`, `Severity` |
 | `index.ts` | Public API exports for library consumers |
-| `scoring.ts` | Risk scoring algorithm — computes grade (A-F) from findings breakdown (PII, secrets, config, retention) |
-| `constants.ts` | Shared constants: `SEVERITY_WEIGHTS`, `SECRET_TYPES`, `PII_TYPES`, `CONFIG_TYPES` |
+| `scoring.ts` | Risk scoring algorithm — 4-bucket (PII, secrets, config, retention) or 5-bucket when vector findings present (adds vectorSecurity) |
+| `constants.ts` | Shared constants: `SEVERITY_WEIGHTS`, `SECRET_TYPES`, `PII_TYPES`, `CONFIG_TYPES`, `VECTOR_SECURITY_TYPES` |
 | `version.ts` | Reads version from package.json (works in dev and built contexts) |
 | `hook-constants.ts` | Pre-commit hook shell script template and marker comments |
 
@@ -37,13 +37,15 @@ Application source code for agent-memory-guard. Contains the CLI entry point, sc
 | `generators/` | SBOM and ABOM generators (see `generators/AGENTS.md`) |
 | `policy/` | Policy engine and presets (strict/balanced/permissive) (see `policy/AGENTS.md`) |
 | `templates/` | GitHub Actions workflow template (see `templates/AGENTS.md`) |
+| `vector/` | 4-stage vector store security audit: adapters, scanner, probes, anomaly detection, inversion (see `vector/AGENTS.md`) |
+| `utils/` | Shared utilities: ID generator (see `utils/AGENTS.md`) |
 
 ## For AI Agents
 
 ### Working In This Directory
 
 - All files are TypeScript ESM (`.ts` with `.js` import extensions in built output)
-- The scan pipeline flows: `cli.ts` → `scanner.ts` → sources → detectors → post-processing → reporters
+- The scan pipeline flows: `cli.ts` → `scanner.ts` → sources → detectors → vector/scanner (optional) → post-processing → reporters
 - `types.ts` is the shared type foundation — read it first to understand the domain model
 - After changes, run `npm run build` then test with `node dist/cli.js scan`
 

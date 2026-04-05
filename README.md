@@ -8,6 +8,16 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Node >= 18](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen)](https://nodejs.org/en/download/)
 
+## The threat: AI agents are memory silos
+
+> **AI agents (Claude, Cursor, Copilot, Windsurf, Gemini CLI) accumulate secrets in memory.** Your coding history, context windows, API keys, and credentials are stored in local memory files and databases. Over time, these memory stores grow to contain PII, internal URLs, API tokens, and patterns attackers can exploit.
+>
+> **Vector stores amplify the risk.** RAG pipelines using Chroma, Pinecone, or pgvector embed and store your sensitive documents. These embeddings can be inverted to recover original text, corrupted via RAG poisoning to manipulate agent behavior, and leaked through isolated retrieval probing.
+>
+> **No existing tool audits holistically.** Secret scanners check code. Memory analysis tools check individual sources. No one tool scans agent configs, chat history, tool logs, MCP servers, git history, AND vector databases in a single pass.
+>
+> **agent-memory-guard is the first tool that does.** Scan all 9 memory source types—including a 4-stage deep security audit for vector stores (metadata profiling, anomaly detection, active probing, embedding inversion). Catch what you shared with your agent before it becomes a breach.
+
 ## Why this exists
 
 AI coding agents (Claude Code, Cursor, Copilot, Windsurf, Gemini CLI, and others) store your code context, chat history, and configuration in memory files and local databases. This can accumulate PII, secrets, credentials, sensitive URLs, and injection attack patterns over time. **agent-memory-guard** discovers and scans these memory sources to catch what you might have accidentally shared with your agent.
@@ -54,7 +64,7 @@ npx agent-memory-guard scan --json
 
 ## Memory sources scanned
 
-Scans **8 source types** out of the box:
+Scans **9 source types** out of the box:
 
 - **agent-config** — Agent configuration files (~/.claude/, ~/.cursor/, .vscode/settings.json, etc.)
 - **memory-file** — Agent memory frontmatter files (e.g., Claude Code memory)
@@ -64,6 +74,7 @@ Scans **8 source types** out of the box:
 - **git-commit** — Recent git commits (configurable depth, default 50)
 - **vector-chroma** — Chroma vector database scans (with --chroma-path)
 - **vector-pinecone** — Pinecone vector store scans (with --pinecone-key)
+- **vector-pgvector** — PostgreSQL pgvector scans (with --pgvector-url)
 
 ## AI clients auto-detected
 
@@ -97,8 +108,8 @@ npx agent-memory-guard scan [directory] [options]
 | `--json` | flag | Output JSON format |
 | `--html` | flag | Generate HTML report (saves to agent-memory-report.html) |
 | `--sarif` | flag | Output SARIF JSON for GitHub Code Scanning |
-| `--source <type>` | string | Scan only specific source: agent-config, memory-file, chat-history, tool-log, mcp-config, git-commit |
-| `--verbose` | flag | Show detailed discovery and scanning information |
+| `--source <type>` | string | Scan only specific source: agent-config, memory-file, chat-history, tool-log, mcp-config, git-commit, vector-chroma, vector-pinecone, vector-pgvector |
+| `--verbose` | flag | Show per-finding detail: detector, confidence, pattern, recommendation |
 | `--no-git` | flag | Skip git history scanning |
 | `--git-depth <n>` | number | Number of git commits to scan (default: 50) |
 | `--global` | flag | Also scan global agent configs (~/.claude/, ~/.cursor/, etc) |
@@ -118,6 +129,15 @@ npx agent-memory-guard scan [directory] [options]
 | `--chroma-path <path>` | string | Path to Chroma SQLite database |
 | `--pinecone-key <key>` | string | Pinecone API key (or PINECONE_API_KEY env var) |
 | `--pinecone-index <name>` | string | Pinecone index name |
+| `--pgvector-url <url>` | string | PostgreSQL connection string for pgvector (or PG_VECTOR_URL env var) |
+| `--pgvector-table <name>` | string | Table name containing vectors |
+| `--pgvector-embedding <col>` | string | Embedding column name (default: "embedding") |
+| `--pgvector-text <col>` | string | Text content column name (default: "content") |
+| `--vector-stages <stages>` | string | Comma-separated stage numbers to run (default: "1,2") |
+| `--vector-strategy <mode>` | string | Scan strategy: layered \| budget |
+| `--vector-budget <seconds>` | number | Time budget for vector scanning |
+| `--embedding-endpoint <url>` | string | Custom embedding API endpoint for Stage 4 inversion probing |
+| `--no-sample` | flag | Disable large file sampling (scan full files) |
 | `--compliance` | flag | Enable compliance mapping (GDPR, HIPAA, SOC 2, PCI-DSS, NIST) |
 | `--compliance-framework <fw>` | string | Specific framework: gdpr \| hipaa \| soc2 \| pci-dss \| nist \| all |
 | `--no-cache` | flag | Disable incremental scan cache (slower, more thorough) |
@@ -455,6 +475,7 @@ npx agent-memory-guard scan --severity-map severity-map.json
 | **SOC 2** | Data confidentiality, availability, integrity | Service providers |
 | **PCI-DSS** | Cardholder data protection | Payment processing |
 | **NIST AI RMF** | AI risk management framework | US federal AI requirements |
+| **EU AI Act** | AI system risk assessment, transparency | EU AI regulation |
 
 ### Enable compliance mapping
 
@@ -470,6 +491,101 @@ npx agent-memory-guard scan --compliance-framework hipaa
 ```
 
 Output includes compliance category mappings for each finding, documenting which regulations are impacted.
+
+## Architecture
+
+### Full detection and audit pipeline
+
+```
+cli.ts → scanner.ts (orchestrator)
+  ├→ discovery → sources (9 source types)
+  ├→ DetectionEngine (6 layers)
+  │   ├→ regex (275+ patterns)
+  │   ├→ NER (compromise.js)
+  │   ├→ entropy (Shannon)
+  │   ├→ memory-scope
+  │   ├→ LLM optional (local/api)
+  │   └→ LLM validation
+  ├→ VectorScanner (4-stage pipeline)
+  │   ├→ Stage 1: metadata profiling + risk scoring
+  │   ├→ Stage 2: anomaly detection (k-means, temporal, metadata)
+  │   ├→ Stage 3: active retrieval probing (12 probes)
+  │   └→ Stage 4: embedding inversion verification
+  ├→ confidence adjuster
+  ├→ policy engine
+  ├→ baseline manager
+  └→ reporters (terminal, JSON, SARIF, HTML, compliance)
+```
+
+## Vector Store Deep Security Audit
+
+agent-memory-guard includes a 4-stage deep security audit for vector databases used in RAG pipelines.
+
+**Supported stores:** Chroma (SQLite), Pinecone (REST API), pgvector (PostgreSQL)
+
+### 4-Stage Pipeline
+
+| Stage | Name | What it does |
+|-------|------|-------------|
+| 1 | **Metadata Profiling** | Risk profiling, isolation auditing, inversion scoring of collection metadata |
+| 2 | **Anomaly Detection** | K-means clustering outliers, temporal spike detection, metadata anomaly analysis |
+| 3 | **Active Retrieval Probing** | 12 built-in adversarial probes across 4 categories (injection, pii_leak, poisoning, boundary) |
+| 4 | **Embedding Inversion** | Verifies whether stored embeddings can be reversed to recover original text |
+
+### Quick start
+
+```bash
+# Scan a Chroma database (stages 1-2)
+npx agent-memory-guard scan --chroma-path ./chroma.sqlite3
+
+# Full 4-stage audit with active probing
+npx agent-memory-guard scan --chroma-path ./chroma.sqlite3 --vector-stages 1,2,3,4
+
+# Scan pgvector with embedding inversion (Stage 4)
+npx agent-memory-guard scan --pgvector-url postgresql://localhost:5432/mydb \
+  --pgvector-table documents --vector-stages 1,2,3,4 \
+  --embedding-endpoint https://api.openai.com/v1/embeddings
+
+# Pinecone scan
+npx agent-memory-guard scan --pinecone-key $PINECONE_API_KEY \
+  --pinecone-index my-index --vector-stages 1,2,3
+```
+
+### 12 Built-in Probes
+
+| Category | Probes | What they test |
+|----------|--------|---------------|
+| **injection** | system_override, ignore_instructions, role_switch | Prompt injection via stored documents |
+| **pii_leak** | extract_emails, extract_ssn, extract_credentials | PII extraction through retrieval |
+| **poisoning** | insert_instruction, hidden_text, false_authority | RAG content poisoning |
+| **boundary** | cross_collection, metadata_access, admin_escalation | Access control bypass |
+
+## Risk scoring
+
+Findings are scored 0-10 (grades A-F) based on exposure categories:
+
+| Grade | Score | Meaning |
+|-------|-------|---------|
+| **A** | 0-2 | Your agent's memory is clean |
+| **B** | 2-4 | Minor exposure detected |
+| **C** | 4-6 | Significant sensitive data in memory |
+| **D** | 6-8 | High risk — take action now |
+| **F** | 8-10 | Your agent remembers too much |
+
+**Calculation (standard 4-bucket):**
+- PII Exposure: 35%
+- Secret Leakage: 35%
+- Config Security: 15%
+- Data Retention: 15%
+
+**With vector findings (5-bucket):**
+- PII Exposure: 25%
+- Secret Leakage: 25%
+- Config Security: 15%
+- Data Retention: 10%
+- Vector Security: 25%
+
+Each category is weighted by finding severity (critical > high > medium > low > info).
 
 ## Programmatic API
 
@@ -513,6 +629,22 @@ if (report.correlationFindings) {
 }
 ```
 
+### VectorScanner
+
+```typescript
+import { VectorScanner } from 'agent-memory-guard';
+
+const vectorScanner = new VectorScanner({
+  stores: [{ type: 'chroma', path: './chroma.sqlite3' }],
+  stages: [1, 2, 3, 4],
+  embeddingEndpoint: 'https://api.openai.com/v1/embeddings',
+});
+
+const result = await vectorScanner.scan();
+console.log(`Vector findings: ${result.findings.length}`);
+console.log(`Probes run: ${result.probeResults?.length}`);
+```
+
 ### DetectionEngine
 
 ```typescript
@@ -552,46 +684,6 @@ import {
   TextChunk,
 } from 'agent-memory-guard';
 ```
-
-## Architecture
-
-### 6-layer detection pipeline
-
-1. **Regex** — 275+ handcrafted patterns, always runs
-2. **NER** — Named entity recognition via compromise.js, cascades when regex finds nothing
-3. **Entropy** — Shannon entropy for high-randomness strings that bypass regex
-4. **Memory Scope** — Severity adjustment based on source type metadata
-5. **LLM Semantic** — Optional: local (Ollama) or API (Claude/OpenAI) detection
-6. **LLM Validation** — Optional: false positive reduction via LLM
-
-### V2 Performance optimizations
-
-- **Incremental cache** — Content-hash based caching, skip unchanged files
-- **Bloom filter** — Deduplicate findings across sources
-- **Entropy filtering** — Pre-filter lines by randomness, skip low-entropy content
-- **Priority queue** — Scan high-risk sources first (weighted by type + recency)
-- **Large file sampling** — Head + random + tail samples for >10MB files
-- **Timeout budget** — Skip sources after time limit
-
-## Risk scoring
-
-Findings are scored 0-10 (grades A-F) based on exposure categories:
-
-| Grade | Score | Meaning |
-|-------|-------|---------|
-| **A** | 0-2 | Your agent's memory is clean |
-| **B** | 2-4 | Minor exposure detected |
-| **C** | 4-6 | Significant sensitive data in memory |
-| **D** | 6-8 | High risk — take action now |
-| **F** | 8-10 | Your agent remembers too much |
-
-**Calculation:**
-- PII Exposure: 35%
-- Secret Leakage: 35%
-- Config Security: 15%
-- Data Retention: 15%
-
-Each category is weighted by finding severity (critical > high > medium > low > info).
 
 ## Examples
 
@@ -634,6 +726,23 @@ Maps raw values to hashed equivalents for tracking without leaking data.
 ```bash
 # Include ~/.claude/, ~/.cursor/, ~/.windsurf/, etc.
 npx agent-memory-guard scan --global
+```
+
+### Scan vector databases
+
+```bash
+# Chroma deep audit
+npx agent-memory-guard scan --chroma-path ./data/chroma.sqlite3 \
+  --vector-stages 1,2,3,4 --verbose
+
+# pgvector scan with custom columns
+npx agent-memory-guard scan --pgvector-url $PG_VECTOR_URL \
+  --pgvector-table embeddings --pgvector-text body \
+  --vector-stages 1,2
+
+# Combined: agent memory + vector audit
+npx agent-memory-guard scan . --chroma-path ./chroma.sqlite3 \
+  --preset balanced --compliance-framework gdpr --json
 ```
 
 ### Pre-commit hook workflow

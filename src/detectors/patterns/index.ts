@@ -14,6 +14,7 @@ import { authBypassPatterns } from './auth-bypass.js';
 import { exceptionHandlingPatterns } from './exception-handling.js';
 import { llmSecurityPatterns } from './llm-security.js';
 import { mobileSecurityPatterns } from './mobile-security.js';
+import { ragPoisoningPatterns } from './rag-poisoning.js';
 
 export { piiPatterns } from './pii.js';
 export { secretPatterns } from './secrets.js';
@@ -30,6 +31,7 @@ export { authBypassPatterns } from './auth-bypass.js';
 export { exceptionHandlingPatterns } from './exception-handling.js';
 export { llmSecurityPatterns } from './llm-security.js';
 export { mobileSecurityPatterns } from './mobile-security.js';
+export { ragPoisoningPatterns } from './rag-poisoning.js';
 
 export const allPatterns: DetectionPattern[] = [
   ...injectionPatterns,          // Injection first — highest risk, most specific
@@ -38,6 +40,7 @@ export const allPatterns: DetectionPattern[] = [
   ...authSecurityPatterns,       // Auth/authorization security
   ...authBypassPatterns,         // Auth bypass patterns — JWT, IDOR, session fixation
   ...llmSecurityPatterns,        // LLM/RAG-specific security
+  ...ragPoisoningPatterns,        // RAG poisoning detection
   ...networkSecurityPatterns,    // SSRF/network security
   ...apiSecurityPatterns,        // API security — missing auth, mass assignment, CORS
   ...supplyChainPatterns,        // Supply chain / dependency security

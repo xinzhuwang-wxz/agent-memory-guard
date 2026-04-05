@@ -52,8 +52,10 @@ export class SourceDetector {
     }
 
     // v2: Vector DB sources — only when relevant options are present
+    // Guard: skip old vector discovery when VectorScanner is active (new deep audit path)
     const optionsV2 = options as ScanOptionsV2;
-    if (optionsV2.chromaPath || optionsV2.pineconeKey) {
+    const vectorScannerActive = optionsV2.vectorStages !== undefined || optionsV2.pgvectorUrl !== undefined || optionsV2.vectorStore !== undefined;
+    if (!vectorScannerActive && (optionsV2.chromaPath || optionsV2.pineconeKey)) {
       const [chromaSources, pineconeSources] = await Promise.all([
         discoverChromaDBs(directory, optionsV2.chromaPath).catch(() => [] as MemorySource[]),
         (optionsV2.pineconeKey && optionsV2.pineconeIndex)

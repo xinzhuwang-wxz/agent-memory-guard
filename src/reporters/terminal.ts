@@ -1,5 +1,6 @@
 import chalk from 'chalk';
 import type { ScanReport, Finding, Severity } from '../types.js';
+import { isScanReportV2 } from '../types.js';
 import type { AnonymizeMode } from '../anonymizer/strategies.js';
 import { anonymize } from '../anonymizer/strategies.js';
 
@@ -39,10 +40,10 @@ function formatFinding(f: Finding, showRaw: boolean, redactMode: AnonymizeMode =
 
 export function renderTerminalReport(
   report: ScanReport,
-  options: { showRaw?: boolean; redactMode?: AnonymizeMode } = {},
+  options: { showRaw?: boolean; redactMode?: AnonymizeMode; verbose?: boolean } = {},
 ): string {
   const lines: string[] = [];
-  const { showRaw = false, redactMode = 'redact' } = options;
+  const { showRaw = false, redactMode = 'redact', verbose = false } = options;
 
   const SEP = chalk.dim('  ' + '━'.repeat(50));
 
@@ -103,6 +104,11 @@ export function renderTerminalReport(
         const isLast = i === group.length - 1;
         const connector = isLast ? chalk.dim('  └──') : chalk.dim('  ├──');
         lines.push(`${connector} ${formatFinding(f, showRaw, redactMode)}`);
+        if (verbose) {
+          const pad = isLast ? '      ' : chalk.dim('  │   ');
+          lines.push(`${pad}${chalk.dim(`detector=${f.detector}  confidence=${f.confidence.toFixed(2)}${f.pattern ? `  pattern=${f.pattern}` : ''}`)}`);
+          lines.push(`${pad}${chalk.dim(f.recommendation)}`);
+        }
       }
       lines.push('');
     }
@@ -151,6 +157,39 @@ export function renderTerminalReport(
   );
   lines.push(chalk.dim(`  Completed in ${report.scanDurationMs}ms`));
   lines.push('');
+
+  // ── Vector Store Security ─────────────────────────────────
+  if (isScanReportV2(report) && report.vectorStoreProfiles && report.vectorStoreProfiles.length > 0) {
+    lines.push(chalk.bold('  Vector Store Security'));
+    lines.push('');
+    for (const profile of report.vectorStoreProfiles) {
+      const riskColor = profile.overallRisk === 'critical' ? chalk.red.bold
+        : profile.overallRisk === 'high' ? chalk.red
+        : profile.overallRisk === 'medium' ? chalk.yellow
+        : chalk.green;
+      const storeLabel = profile.store.collections.map(c => c.name).join(', ') || 'unknown';
+      lines.push(`    ${riskColor(profile.overallRisk.toUpperCase())}  ${storeLabel} (${profile.store.totalVectors} vectors, ${profile.store.dimensions}d)`);
+      if (profile.recommendations.length > 0) {
+        lines.push(chalk.dim(`      ${profile.recommendations[0]}`));
+      }
+    }
+
+    if (report.vectorAnomalies && report.vectorAnomalies.length > 0) {
+      lines.push('');
+      lines.push(chalk.dim(`    ${report.vectorAnomalies.length} anomaly(ies) detected`));
+    }
+
+    if (report.probeResults && report.probeResults.length > 0) {
+      const triggered = report.probeResults.filter(p => p.riskDetected);
+      lines.push(chalk.dim(`    Probes: ${triggered.length}/${report.probeResults.length} triggered`));
+      for (const probe of triggered.slice(0, 3)) {
+        const color = probe.severity === 'critical' ? chalk.red : probe.severity === 'high' ? chalk.yellow : chalk.dim;
+        lines.push(`      ${color(probe.severity.toUpperCase())} ${probe.probe.category}: ${probe.description.slice(0, 80)}`);
+      }
+    }
+
+    lines.push('');
+  }
 
   // ── Tips ──────────────────────────────────────────────────
   if (report.findings.length > 0) {

@@ -1,5 +1,5 @@
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-04-05 | Updated: 2026-04-05 -->
+<!-- Generated: 2026-04-05 | Updated: 2026-04-06 -->
 
 # patterns
 
@@ -28,6 +28,7 @@ Detection pattern definitions organized by category. Each file exports an array 
 | `tool-risk.ts` | Tool risk: dangerous tool combinations, excessive permissions |
 | `exception-handling.ts` | Exception handling: caught-and-swallowed errors, missing error boundaries |
 | `mobile-security.ts` | Mobile: insecure storage, certificate pinning bypass |
+| `rag-poisoning.ts` | RAG poisoning: hidden instructions, role injection markers, exfiltration URLs, repeated emphasis, false authority claims (type: `llm_security`, pattern prefix: `rag-poisoning.`) |
 
 ## For AI Agents
 

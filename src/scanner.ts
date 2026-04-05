@@ -1,6 +1,6 @@
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { ScanOptions, ScanOptionsV2, ScanReport, ScanReportV2, Finding, SourceSummary, SourceError, Severity, PerformanceMetrics } from './types.js';
+import type { ScanOptions, ScanOptionsV2, ScanReport, ScanReportV2, Finding, SourceSummary, SourceError, Severity, PerformanceMetrics, ScanStrategy, VectorStoreOptions } from './types.js';
 import { SourceDetector } from './discovery/source-detector.js';
 import { DetectionEngine } from './detectors/index.js';
 import { ConfidenceAdjuster } from './detectors/confidence-adjuster.js';
@@ -325,6 +325,49 @@ export class Scanner {
     metrics.bloomDedupRate = bloom.dedupRate;
     metrics.entropySkipRate = totalEntropyLines === 0 ? 0 : skippedEntropyLines / totalEntropyLines;
 
+    // Vector deep audit — runs after normal sources, BEFORE postProcess()
+    let vectorStoreProfiles: ScanReportV2['vectorStoreProfiles'];
+    let inversionReports: ScanReportV2['inversionReports'];
+    let vectorAnomalies: ScanReportV2['vectorAnomalies'];
+    let probeResults: ScanReportV2['probeResults'];
+
+    const vectorAdapters = await this.buildVectorAdapters(options);
+    if (vectorAdapters.length > 0) {
+      try {
+        const { VectorScanner } = await import('./vector/scanner.js');
+        const vs = this.resolveVectorStore(options);
+        const vectorScanner = new VectorScanner(vectorAdapters, engine, {
+          stages: vs.stages ?? [1, 2],
+          strategy: this.buildScanStrategy(options),
+          embeddingEndpoint: vs.embeddingEndpoint,
+        });
+
+        const vectorResult = await vectorScanner.scan();
+
+        // Merge vector findings into the main findings array (before postProcess)
+        findings.push(...vectorResult.findings);
+
+        vectorStoreProfiles = vectorResult.profiles;
+        inversionReports = vectorResult.inversionReports;
+        vectorAnomalies = vectorResult.anomalies;
+        probeResults = vectorResult.probeResults;
+
+        for (const adapterErr of vectorResult.errors) {
+          errors.push({
+            source: `VectorScanner:${adapterErr.adapter}`,
+            path: `${adapterErr.adapter}://`,
+            error: adapterErr.error,
+          });
+        }
+      } catch (err) {
+        errors.push({
+          source: 'VectorScanner',
+          path: 'vector://',
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+
     // Shared post-processing (confidence adjuster, severity map, policy, baseline, risk score)
     const baseReport = await this.postProcess(findings, options, startTime, sourceSummaries, errors);
 
@@ -339,6 +382,76 @@ export class Scanner {
       llmStatus: options.llm ? 'unavailable' : 'disabled',
       complianceFindings: options.compliance ? mapFindings(baseReport.findings) : undefined,
       correlationFindings,
+      vectorStoreProfiles,
+      inversionReports,
+      vectorAnomalies,
+      probeResults,
     };
+  }
+
+  /** Merge legacy flat fields with the grouped vectorStore option. */
+  private resolveVectorStore(options: ScanOptionsV2): VectorStoreOptions {
+    const vs = options.vectorStore ?? {};
+    return {
+      pinecone: vs.pinecone ?? (options.pineconeKey && options.pineconeIndex
+        ? { key: options.pineconeKey, index: options.pineconeIndex }
+        : undefined),
+      chroma: vs.chroma ?? (options.chromaPath ? { path: options.chromaPath } : undefined),
+      pgvector: vs.pgvector ?? (options.pgvectorUrl && options.pgvectorTable
+        ? {
+            url: options.pgvectorUrl,
+            table: options.pgvectorTable,
+            embeddingCol: options.pgvectorEmbeddingCol,
+            textCol: options.pgvectorTextCol,
+          }
+        : undefined),
+      stages: vs.stages ?? options.vectorStages,
+      strategy: vs.strategy ?? options.vectorStrategy,
+      budget: vs.budget ?? options.vectorBudget,
+      embeddingEndpoint: vs.embeddingEndpoint ?? options.embeddingEndpoint,
+    };
+  }
+
+  private async buildVectorAdapters(options: ScanOptionsV2): Promise<import('./types.js').VectorStoreAdapter[]> {
+    const { AdapterFactory } = await import('./vector/adapter.js');
+    const vs = this.resolveVectorStore(options);
+    const adapters: import('./types.js').VectorStoreAdapter[] = [];
+
+    if (vs.chroma) {
+      adapters.push(await AdapterFactory.create({ type: 'chroma', path: vs.chroma.path }));
+    }
+    if (vs.pinecone) {
+      adapters.push(await AdapterFactory.create({ type: 'pinecone', key: vs.pinecone.key, index: vs.pinecone.index }));
+    }
+    if (vs.pgvector) {
+      adapters.push(await AdapterFactory.create({
+        type: 'pgvector',
+        connectionString: vs.pgvector.url,
+        table: vs.pgvector.table,
+        embeddingColumn: vs.pgvector.embeddingCol,
+        textColumn: vs.pgvector.textCol,
+      }));
+    }
+
+    return adapters;
+  }
+
+  private buildScanStrategy(options: ScanOptionsV2): ScanStrategy {
+    const vs = this.resolveVectorStore(options);
+    const mode = (vs.strategy ?? 'layered') as ScanStrategy['mode'];
+
+    const strategy: ScanStrategy = { mode };
+
+    if (mode === 'layered') {
+      strategy.layered = { percentage: 5 };
+    } else if (mode === 'budget' || vs.budget) {
+      strategy.mode = 'budget';
+      strategy.budget = {
+        maxTimeSeconds: vs.budget ?? 300,
+        maxDocuments: 10000,
+      };
+    }
+
+    return strategy;
   }
 }

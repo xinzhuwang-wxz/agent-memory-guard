@@ -16,6 +16,7 @@ function createSpinner(text: string, suppress = false) {
 const VALID_SOURCES: SourceType[] = [
   'agent-config', 'memory-file', 'chat-history',
   'tool-log', 'mcp-config', 'git-commit',
+  'vector-chroma', 'vector-pinecone', 'vector-pgvector',
 ];
 
 interface ScanOpts {
@@ -93,7 +94,25 @@ program
   .option('--no-cache', 'Disable incremental scan cache')
   .option('--strict-cache', 'Use content hash for cache validation (slower but more accurate)')
   .option('--timeout <seconds>', 'Time budget for scan (skip remaining sources after timeout)')
+  // Vector deep audit flags
+  .option('--pgvector-url <url>', 'PostgreSQL connection string for pgvector (prefer PG_VECTOR_URL env var)')
+  .option('--pgvector-table <name>', 'Table name containing vectors')
+  .option('--pgvector-embedding <col>', 'Embedding column name (default: "embedding")')
+  .option('--pgvector-text <col>', 'Text content column name (default: "content")')
+  .option('--vector-stages <stages>', 'Comma-separated stage numbers to run (default: "1,2")')
+  .option('--vector-strategy <mode>', 'Scan strategy: layered|budget')
+  .option('--vector-budget <seconds>', 'Time budget for vector scanning (implies --vector-strategy budget)')
+  .option('--embedding-endpoint <url>', 'Custom embedding API endpoint for Stage 4 inversion probing')
   .action(async (directory: string, opts: ScanOpts & Record<string, unknown>) => {
+    // Validate directory exists
+    const resolvedDir = resolve(directory);
+    try {
+      await access(resolvedDir);
+    } catch {
+      console.error(`Error: directory "${resolvedDir}" does not exist.`);
+      process.exit(2);
+    }
+
     // Validate --source flag
     if (opts.source && !VALID_SOURCES.includes(opts.source as SourceType)) {
       console.error(`Invalid source type: "${opts.source}". Valid types: ${VALID_SOURCES.join(', ')}`);
@@ -122,7 +141,8 @@ program
       }
 
       const hasV2Flags = opts['llm'] || opts['chromaPath'] || opts['pineconeKey'] ||
-        opts['compliance'] || opts['timeout'] || opts['noCache'] === true || opts['noSample'] === true || opts['strictCache'];
+        opts['compliance'] || opts['timeout'] || opts['noCache'] === true || opts['noSample'] === true || opts['strictCache'] ||
+        opts['pgvectorUrl'] || opts['vectorStages'] || opts['vectorStrategy'] || opts['vectorBudget'] || opts['embeddingEndpoint'];
 
       const baseOptions = {
         directory,
@@ -157,6 +177,16 @@ program
             noCache: opts['cache'] === false,
             strictCache: Boolean(opts['strictCache']),
             timeout: opts['timeout'] ? parseInt(String(opts['timeout']), 10) : undefined,
+            pgvectorUrl: (opts['pgvectorUrl'] as string | undefined) ?? process.env['PG_VECTOR_URL'],
+            pgvectorTable: opts['pgvectorTable'] as string | undefined,
+            pgvectorEmbeddingCol: opts['pgvectorEmbedding'] as string | undefined,
+            pgvectorTextCol: opts['pgvectorText'] as string | undefined,
+            vectorStages: opts['vectorStages']
+              ? String(opts['vectorStages']).split(',').map(Number)
+              : undefined,
+            vectorStrategy: opts['vectorStrategy'] as string | undefined,
+            vectorBudget: opts['vectorBudget'] ? parseInt(String(opts['vectorBudget']), 10) : undefined,
+            embeddingEndpoint: opts['embeddingEndpoint'] as string | undefined,
           })
         : await scanner.scan(baseOptions);
 
@@ -190,7 +220,7 @@ program
         console.log(renderJson(report, { showRaw: opts.showRaw }));
       } else {
         const { renderTerminalReport: renderTerminal } = await import('./reporters/terminal.js');
-        console.log(renderTerminal(report, { showRaw: opts.showRaw }));
+        console.log(renderTerminal(report, { showRaw: opts.showRaw, verbose: opts.verbose }));
       }
 
       // v2: Compliance report if --compliance flag

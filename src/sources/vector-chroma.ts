@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { glob } from 'glob';
 import type { MemorySource, TextChunk } from '../types.js';
+import { extractReadableStrings } from '../vector/binary-strings.js';
 
 /**
  * Discover and scan Chroma vector databases.
@@ -53,19 +54,3 @@ export async function discoverChromaDBs(directory: string, chromaPath?: string):
   return sources;
 }
 
-export function extractReadableStrings(binary: string): string[] {
-  // Extract sequences of printable ASCII/UTF-8 that look like text content
-  // Minimum 20 chars, not binary garbage
-  const strings: string[] = [];
-  const regex = /[\x20-\x7E\u00A0-\uFFFF]{20,}/g;
-  let match;
-  while ((match = regex.exec(binary)) !== null) {
-    const s = match[0].trim();
-    // Filter out SQLite internal strings and binary-looking content
-    if (s.includes('sqlite_') || s.includes('CREATE TABLE') || s.includes('CREATE INDEX')) continue;
-    if (s.length > 20 && s.length < 10000) {
-      strings.push(s);
-    }
-  }
-  return strings;
-}

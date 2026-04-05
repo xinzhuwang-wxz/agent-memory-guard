@@ -1,10 +1,10 @@
-<!-- Generated: 2026-04-05 | Updated: 2026-04-05 -->
+<!-- Generated: 2026-04-05 | Updated: 2026-04-06 -->
 
 # agent-memory-guard
 
 ## Purpose
 
-CLI tool and library that scans AI agent memory (Claude, Cursor, Copilot, etc.) for PII, secrets, and sensitive data. Provides regex, NER, entropy, and optional LLM-based detection across agent configs, chat histories, tool logs, MCP configs, git history, Docker files, and vector databases. Outputs terminal, JSON, SARIF, HTML, and compliance reports.
+CLI tool and library that scans AI agent memory (Claude, Cursor, Copilot, etc.) for PII, secrets, and sensitive data. Provides regex, NER, entropy, and optional LLM-based detection across agent configs, chat histories, tool logs, MCP configs, git history, Docker files, and vector databases. Includes a 4-stage vector store deep security audit (metadata profiling, content scan, active retrieval probing, embedding inversion verification) for Chroma, Pinecone, and pgvector. Outputs terminal, JSON, SARIF, HTML, and compliance reports.
 
 ## Key Files
 
@@ -46,6 +46,11 @@ cli.ts → scanner.ts (orchestrator)
   │   ├→ entropy-detector
   │   ├→ memory-scope
   │   └→ llm/detector (optional)
+  ├→ vector/scanner.ts (VectorScanner — 4-stage pipeline)
+  │   ├→ Stage 1: risk-profiler, isolation-auditor, inversion-scorer
+  │   ├→ Stage 2: anomaly-detector (k-means, temporal, metadata)
+  │   ├→ Stage 3: probes/probe-runner → probe-evaluator (12 built-in probes)
+  │   └→ Stage 4: inversion/verifier (embedding inversion)
   ├→ confidence-adjuster
   ├→ policy/engine
   ├→ baseline/manager
@@ -91,5 +96,7 @@ cli.ts → scanner.ts (orchestrator)
 - `chalk` — Terminal colors
 - `ora` — Spinners
 - `glob` — File pattern matching
+- `better-sqlite3` — Chroma SQLite adapter (optional)
+- `pg` — PostgreSQL pgvector adapter (optional)
 
 <!-- MANUAL: Any manually added notes below this line are preserved on regeneration -->

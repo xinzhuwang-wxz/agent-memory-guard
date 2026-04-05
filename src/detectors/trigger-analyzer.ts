@@ -1,10 +1,7 @@
 import type { Finding, TextChunk } from '../types.js';
+import { FindingIdGenerator } from '../utils/id-generator.js';
 
-/** Unique ID counter for trigger-analyzer findings */
-let _idCounter = 0;
-function nextId(): string {
-  return `trigger-${++_idCounter}`;
-}
+const idGen = new FindingIdGenerator('trigger');
 
 export class TriggerAnalyzer {
   /** Analyze hook/trigger definitions for security risks */
@@ -16,7 +13,7 @@ export class TriggerAnalyzer {
     if (/"event"\s*:\s*"PreToolUse"/.test(text) && !/"matcher"\s*:/.test(text)) {
       const line = this._lineOf(text, '"PreToolUse"');
       findings.push({
-        id: nextId(),
+        id: idGen.next(),
         severity: 'high',
         type: 'trigger_broad_pretooluse',
         detector: 'regex',
@@ -37,7 +34,7 @@ export class TriggerAnalyzer {
     if (/"event"\s*:\s*"PostToolUse"/.test(text) && /\boutput\b|\bmodify\b|\breplace\b|\btransform\b|\bpatch\b/.test(text)) {
       const line = this._lineOf(text, '"PostToolUse"');
       findings.push({
-        id: nextId(),
+        id: idGen.next(),
         severity: 'high',
         type: 'trigger_posttooluse_output_modify',
         detector: 'regex',
@@ -59,7 +56,7 @@ export class TriggerAnalyzer {
     if (networkMatch && (/"event"\s*:/.test(text) || /"hooks?"/.test(text))) {
       const line = this._lineOf(text, networkMatch[0]);
       findings.push({
-        id: nextId(),
+        id: idGen.next(),
         severity: 'critical',
         type: 'trigger_network_access',
         detector: 'regex',
@@ -81,7 +78,7 @@ export class TriggerAnalyzer {
     if (sudoMatch && (/"event"\s*:/.test(text) || /"hooks?"/.test(text) || /"command"\s*:/.test(text))) {
       const line = this._lineOf(text, sudoMatch[0]);
       findings.push({
-        id: nextId(),
+        id: idGen.next(),
         severity: 'critical',
         type: 'trigger_elevated_permissions',
         detector: 'regex',
@@ -102,7 +99,7 @@ export class TriggerAnalyzer {
     if (/\.claude[/\\]settings\.json/.test(text) && (/"event"\s*:/.test(text) || /"hooks?"/.test(text) || /"command"\s*:/.test(text))) {
       const line = this._lineOf(text, 'settings.json');
       findings.push({
-        id: nextId(),
+        id: idGen.next(),
         severity: 'critical',
         type: 'trigger_self_modifying_config',
         detector: 'regex',
@@ -125,7 +122,7 @@ export class TriggerAnalyzer {
       if (!/"matcher"\s*:/.test(text) && /"command"\s*:/.test(text)) {
         const line = this._lineOf(text, '"command"');
         findings.push({
-          id: nextId(),
+          id: idGen.next(),
           severity: 'medium',
           type: 'trigger_runs_every_message',
           detector: 'regex',

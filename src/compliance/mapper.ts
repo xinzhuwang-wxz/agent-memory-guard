@@ -1,4 +1,5 @@
 import type { Finding, ComplianceFinding, ComplianceFrameworkMatch } from '../types.js';
+import { maxSeverity } from '../constants.js';
 import { mapToGdpr } from './gdpr.js';
 import { mapToEuAiAct } from './eu-ai-act.js';
 import {
@@ -99,11 +100,7 @@ function resolveFrameworks(keys: FrameworkKey[]) {
   return result;
 }
 
-const RISK_ORDER: Record<'high' | 'medium' | 'low', number> = { high: 2, medium: 1, low: 0 };
-
 function worstRiskLevel(levels: Array<'high' | 'medium' | 'low'>): 'high' | 'medium' | 'low' {
   if (levels.length === 0) return 'low';
-  return levels.reduce((worst, cur) =>
-    RISK_ORDER[cur] > RISK_ORDER[worst] ? cur : worst,
-  );
+  return maxSeverity(levels);
 }

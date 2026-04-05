@@ -8,6 +8,10 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Node >= 18](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen)](https://nodejs.org/en/download/)
 
+## 威胁警告
+
+> **你的 AI 代理正在记住不该记住的东西。** 每一次对话，AI 编码助手都在本地文件和向量数据库中悄悄积累 API 密钥、访问凭证、个人身份信息（PII）以及内部 URL。RAG 管道中的向量存储可以通过嵌入反转攻击泄露训练数据，通过 RAG 投毒注入恶意指令。目前没有任何工具能够全面审计 AI 代理记忆。**agent-memory-guard 是第一个在一次扫描中覆盖代理配置、聊天记录、工具日志、MCP 配置、Git 历史和向量数据库的安全工具** —— 包括针对 Chroma、Pinecone 和 pgvector 的 4 阶段深度安全审计。
+
 ## 存在的原因
 
 AI 编码代理（Claude Code、Cursor、Copilot、Windsurf、Gemini CLI 等）会将您的代码上下文、聊天历史和配置存储在内存文件和本地数据库中。这些文件会随着时间的推移积累个人身份信息（PII）、密钥、凭证、敏感 URL 和注入攻击模式。**agent-memory-guard** 发现并扫描这些内存源，捕捉您可能无意中与代理分享的内容。
@@ -54,7 +58,7 @@ npx agent-memory-guard scan --json
 
 ## 扫描的内存源
 
-开箱即用扫描 **8 种源类型**：
+开箱即用扫描 **9 种源类型**：
 
 - **agent-config** — 代理配置文件（~/.claude/、~/.cursor/、.vscode/settings.json 等）
 - **memory-file** — 代理内存前言文件（例如 Claude Code 内存）
@@ -64,6 +68,7 @@ npx agent-memory-guard scan --json
 - **git-commit** — 最近的 git 提交（可配置深度，默认 50）
 - **vector-chroma** — Chroma 向量数据库扫描（使用 --chroma-path）
 - **vector-pinecone** — Pinecone 向量存储扫描（使用 --pinecone-key）
+- **vector-pgvector** — PostgreSQL pgvector 扫描（使用 --pgvector-url）
 
 ## 自动检测的 AI 客户端
 
@@ -97,8 +102,8 @@ npx agent-memory-guard scan [directory] [options]
 | `--json` | flag | 输出 JSON 格式 |
 | `--html` | flag | 生成 HTML 报告（保存到 agent-memory-report.html） |
 | `--sarif` | flag | 输出 SARIF JSON 用于 GitHub 代码扫描 |
-| `--source <type>` | string | 仅扫描特定源：agent-config、memory-file、chat-history、tool-log、mcp-config、git-commit |
-| `--verbose` | flag | 显示详细的发现和扫描信息 |
+| `--source <type>` | string | 仅扫描特定源：agent-config、memory-file、chat-history、tool-log、mcp-config、git-commit、vector-chroma、vector-pinecone、vector-pgvector |
+| `--verbose` | flag | 显示每条发现的详细信息：检测器、置信度、模式、建议 |
 | `--no-git` | flag | 跳过 git 历史扫描 |
 | `--git-depth <n>` | number | 要扫描的 git 提交数（默认：50） |
 | `--global` | flag | 也扫描全局代理配置（~/.claude/、~/.cursor/ 等） |
@@ -118,6 +123,15 @@ npx agent-memory-guard scan [directory] [options]
 | `--chroma-path <path>` | string | Chroma SQLite 数据库的路径 |
 | `--pinecone-key <key>` | string | Pinecone API 密钥（或 PINECONE_API_KEY 环境变量） |
 | `--pinecone-index <name>` | string | Pinecone 索引名称 |
+| `--pgvector-url <url>` | string | pgvector 的 PostgreSQL 连接字符串（或 PG_VECTOR_URL 环境变量） |
+| `--pgvector-table <name>` | string | 包含向量的表名 |
+| `--pgvector-embedding <col>` | string | 嵌入列名（默认："embedding"） |
+| `--pgvector-text <col>` | string | 文本内容列名（默认："content"） |
+| `--vector-stages <stages>` | string | 逗号分隔的阶段编号（默认："1,2"） |
+| `--vector-strategy <mode>` | string | 扫描策略：layered \| budget |
+| `--vector-budget <seconds>` | number | 向量扫描时间预算 |
+| `--embedding-endpoint <url>` | string | Stage 4 嵌入反转探测的自定义嵌入 API 端点 |
+| `--no-sample` | flag | 禁用大文件采样（扫描完整文件） |
 | `--compliance` | flag | 启用合规性映射（GDPR、HIPAA、SOC 2、PCI-DSS、NIST） |
 | `--compliance-framework <fw>` | string | 特定框架：gdpr \| hipaa \| soc2 \| pci-dss \| nist \| all |
 | `--no-cache` | flag | 禁用增量扫描缓存（较慢，更全面） |
@@ -455,6 +469,7 @@ npx agent-memory-guard scan --severity-map severity-map.json
 | **SOC 2** | 数据保密性、可用性、完整性 | 服务提供商 |
 | **PCI-DSS** | 持卡人数据保护 | 支付处理 |
 | **NIST AI RMF** | AI 风险管理框架 | 美国联邦 AI 要求 |
+| **EU AI Act** | AI 系统风险评估、透明度 | EU AI 法规 |
 
 ### 启用合规性映射
 
@@ -470,6 +485,131 @@ npx agent-memory-guard scan --compliance-framework hipaa
 ```
 
 输出包含每个发现的合规性类别映射，记录哪些法规受到影响。
+
+## 架构
+
+### 6 层检测管道
+
+1. **Regex** — 275+ 手工编制的模式，始终运行
+2. **NER** — 通过 compromise.js 的命名实体识别，在 regex 找不到时级联
+3. **Entropy** — Shannon 熵用于绕过 regex 的高随机性字符串
+4. **Memory Scope** — 基于源类型元数据的严重性调整
+5. **LLM Semantic** — 可选：本地（Ollama）或 API（Claude/OpenAI）检测
+6. **LLM Validation** — 可选：通过 LLM 进行误报减少
+
+### V2 性能优化
+
+- **增量缓存** — 基于内容哈希的缓存，跳过未更改的文件
+- **Bloom 过滤器** — 跨源去重发现
+- **Entropy 过滤** — 按随机性预过滤行，跳过低熵内容
+- **优先队列** — 首先扫描高风险源（按类型 + 新近性加权）
+- **大文件采样** — 对 >10MB 文件进行头部 + 随机 + 尾部采样
+- **时间预算** — 超时后跳过源
+
+## 向量存储深度安全审计
+
+agent-memory-guard 包含针对 RAG 管道中使用的向量数据库的 4 阶段深度安全审计。
+
+**支持的存储：** Chroma（SQLite）、Pinecone（REST API）、pgvector（PostgreSQL）
+
+### 4 阶段管道
+
+| 阶段 | 名称 | 功能 |
+|------|------|------|
+| 1 | **元数据分析** | 集合元数据的风险分析、隔离审计、反转评分 |
+| 2 | **异常检测** | K-means 聚类异常点、时序突增检测、元数据异常分析 |
+| 3 | **主动检索探测** | 12 个内置对抗性探针，覆盖 4 个类别（注入、PII 泄露、投毒、边界） |
+| 4 | **嵌入反转验证** | 验证存储的嵌入是否可以被反转以恢复原始文本 |
+
+#### 12 个内置探针
+
+| 类别 | 探针 | 测试内容 |
+|------|------|---------|
+| **注入** | system_override, ignore_instructions, role_switch | 通过存储文档的提示注入 |
+| **PII 泄露** | extract_emails, extract_ssn, extract_credentials | 通过检索的 PII 提取 |
+| **投毒** | insert_instruction, hidden_text, false_authority | RAG 内容投毒 |
+| **边界** | cross_collection, metadata_access, admin_escalation | 访问控制绕过 |
+
+#### 4 阶段管道图
+
+```
+┌─────────────────┐     ┌──────────────────┐     ┌──────────────────┐     ┌───────────────────┐
+│ 第 1 阶段       │     │ 第 2 阶段        │     │ 第 3 阶段        │     │ 第 4 阶段         │
+│ 元数据与        │ ──▶ │ 被动内容         │ ──▶ │ 主动检索         │ ──▶ │ 嵌入              │
+│ 风险分析        │     │ 扫描             │     │ 探测             │     │ 反转验证          │
+│                 │     │                  │     │                  │     │                   │
+│ 秒级            │     │ 分钟级           │     │ 可选             │     │ 可选，            │
+│ 始终运行        │     │ 始终运行         │     │                  │     │ 仅高风险          │
+└─────────────────┘     └──────────────────┘     └──────────────────┘     └───────────────────┘
+```
+
+#### 阶段 1：元数据分析
+
+扫描集合元数据、隔离配置和嵌入模型特征，生成风险等级。
+
+**嵌入反转风险评分：**
+
+| 因素 | 高风险 | 中风险 | 低风险 |
+|------|--------|---------|--------|
+| 嵌入模型 | OpenAI ada-002 / 3-small / 3-large（公开反转研究） | 开源（e5、bge） | 私有微调 |
+| 维度 | ≥1536 | 768–1535 | <768 |
+| 存储原始文本 | 无（嵌入是唯一信息源） | 部分 | 是（反转影响较小） |
+| 访问类型 | 公共 API，无认证 | API 带认证 | 本地文件 |
+
+#### 阶段 2：异常检测
+
+扫描所有文档块，通过检测管道运行，执行三个统计分析：
+
+1. **聚类异常点** — K-means 聚类（带 32 维随机投影）标记远离集群中心的向量
+2. **时序异常** — 检测文档插入的突增（批量投毒特征）
+3. **元数据异常** — 检测重复字段值或异常分布
+
+#### 阶段 3：主动检索探测
+
+运行 12 个内置对抗性探针，检测存储库中是否存在注入、PII、投毒或隔离失败。
+
+使用 `--vector-stages 1,2,3,4` 启用所有阶段：
+
+```bash
+npx agent-memory-guard scan --vector-stages 1,2,3,4
+```
+
+#### 阶段 4：嵌入反转验证
+
+向量相似性探测：对已知敏感短语进行编码，检查余弦相似度是否与存储向量匹配。
+
+```bash
+npx agent-memory-guard scan \
+  --vector-stages 1,2,3,4 \
+  --embedding-endpoint https://api.example.com/embed
+```
+
+## 风险评分
+
+发现根据暴露类别评分 0-10（等级 A-F）：
+
+| 等级 | 分数 | 含义 |
+|-------|-------|---------|
+| **A** | 0-2 | 您的代理内存是干净的 |
+| **B** | 2-4 | 检测到轻微暴露 |
+| **C** | 4-6 | 内存中发现重大敏感数据 |
+| **D** | 6-8 | 高风险 — 立即采取行动 |
+| **F** | 8-10 | 您的代理记住了太多 |
+
+**计算方式（标准 4 桶）：**
+- PII 暴露：35%
+- 密钥泄露：35%
+- 配置安全：15%
+- 数据留存：15%
+
+**包含向量发现时（5 桶）：**
+- PII 暴露：25%
+- 密钥泄露：25%
+- 配置安全：15%
+- 数据留存：10%
+- 向量安全：25%
+
+每个类别按发现严重性加权（critical > high > medium > low > info）。
 
 ## 编程 API
 
@@ -513,6 +653,43 @@ if (report.correlationFindings) {
 }
 ```
 
+### VectorScanner
+
+```typescript
+import { VectorScanner } from 'agent-memory-guard';
+
+const vectorScanner = new VectorScanner();
+
+// Scan Chroma
+const chromaReport = await vectorScanner.scanChroma({
+  chromaPath: './chroma.sqlite3',
+  stages: [1, 2, 3],
+  strategy: { mode: 'budget', budget: { maxDocuments: 1000, maxTimeSeconds: 60 } },
+});
+
+console.log(`Vector findings: ${chromaReport.findings.length}`);
+for (const finding of chromaReport.findings) {
+  console.log(`${finding.severity}: ${finding.description}`);
+}
+
+// Scan Pinecone
+const pineconeReport = await vectorScanner.scanPinecone({
+  apiKey: process.env.PINECONE_API_KEY!,
+  indexName: 'my-index',
+  stages: [1, 2],
+});
+
+// Scan pgvector
+const pgReport = await vectorScanner.scanPgvector({
+  connectionString: 'postgresql://user:pass@localhost/db',
+  tableName: 'documents',
+  embeddingColumn: 'embedding',
+  textColumn: 'content',
+  stages: [1, 2, 4],
+  embeddingEndpoint: 'https://api.example.com/embed',
+});
+```
+
 ### DetectionEngine
 
 ```typescript
@@ -550,48 +727,10 @@ import {
   DetectionPattern,
   MemorySource,
   TextChunk,
+  VectorScanner,
+  VectorScanReport,
 } from 'agent-memory-guard';
 ```
-
-## 架构
-
-### 6 层检测管道
-
-1. **Regex** — 275+ 手工编制的模式，始终运行
-2. **NER** — 通过 compromise.js 的命名实体识别，在 regex 找不到时级联
-3. **Entropy** — Shannon 熵用于绕过 regex 的高随机性字符串
-4. **Memory Scope** — 基于源类型元数据的严重性调整
-5. **LLM Semantic** — 可选：本地（Ollama）或 API（Claude/OpenAI）检测
-6. **LLM Validation** — 可选：通过 LLM 进行误报减少
-
-### V2 性能优化
-
-- **增量缓存** — 基于内容哈希的缓存，跳过未更改的文件
-- **Bloom 过滤器** — 跨源去重发现
-- **Entropy 过滤** — 按随机性预过滤行，跳过低熵内容
-- **优先队列** — 首先扫描高风险源（按类型 + 新近性加权）
-- **大文件采样** — 对 >10MB 文件进行头部 + 随机 + 尾部采样
-- **时间预算** — 超时后跳过源
-
-## 风险评分
-
-发现根据暴露类别评分 0-10（等级 A-F）：
-
-| 等级 | 分数 | 含义 |
-|-------|-------|---------|
-| **A** | 0-2 | 您的代理内存是干净的 |
-| **B** | 2-4 | 检测到轻微暴露 |
-| **C** | 4-6 | 内存中发现重大敏感数据 |
-| **D** | 6-8 | 高风险 — 立即采取行动 |
-| **F** | 8-10 | 您的代理记住了太多 |
-
-**计算方式：**
-- PII 暴露：35%
-- 密钥泄露：35%
-- 配置安全：15%
-- 数据保留：15%
-
-每个类别按发现严重性加权（critical > high > medium > low > info）。
 
 ## 示例
 
@@ -634,6 +773,26 @@ npx agent-memory-guard scan --redact-mode hash --export-mapping mapping.json
 ```bash
 # 包含 ~/.claude/、~/.cursor/、~/.windsurf/ 等
 npx agent-memory-guard scan --global
+```
+
+### 使用向量存储深度审计
+
+```bash
+# 扫描 Chroma，4 个阶段
+npx agent-memory-guard scan --chroma-path ./chroma.sqlite3 \
+  --vector-stages 1,2,3,4
+
+# 扫描 Pinecone，带时间预算
+npx agent-memory-guard scan --pinecone-key $PINECONE_API_KEY \
+  --pinecone-index my-index \
+  --vector-stages 1,2,3 \
+  --vector-budget 120
+
+# 扫描 pgvector，带嵌入反转验证
+npx agent-memory-guard scan --pgvector-url postgresql://user:pass@localhost/db \
+  --pgvector-table documents \
+  --vector-stages 1,2,3,4 \
+  --embedding-endpoint https://api.example.com/embed
 ```
 
 ### Pre-commit 钩子工作流程

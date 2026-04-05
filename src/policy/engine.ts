@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Finding, Severity } from '../types.js';
+import { severityIndex } from '../constants.js';
 import { PRESETS } from './presets.js';
 
 export interface PolicyConfig {
@@ -11,12 +12,6 @@ export interface PolicyConfig {
   severityOverrides?: Record<string, Severity>;
   requiredDetectors?: string[];
   preset?: 'strict' | 'balanced' | 'permissive';
-}
-
-const SEVERITY_ORDER: Severity[] = ['info', 'low', 'medium', 'high', 'critical'];
-
-function severityIndex(s: Severity): number {
-  return SEVERITY_ORDER.indexOf(s);
 }
 
 export class PolicyEngine {

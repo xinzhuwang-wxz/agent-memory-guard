@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { ScanReport, Finding, Severity } from '../types.js';
+import { isScanReportV2 } from '../types.js';
 import { VERSION } from '../version.js';
 
 /** Stable fingerprint for SARIF dedup across runs */
@@ -37,6 +38,7 @@ interface SarifResult {
 interface SarifRun {
   tool: { driver: { name: string; version: string; informationUri: string; rules: SarifRule[] } };
   results: SarifResult[];
+  properties?: Record<string, unknown>;
 }
 
 interface SarifLog {
@@ -104,22 +106,35 @@ export function renderSarifReport(report: ScanReport): string {
   const rules = extractRules(report.findings);
   const results = convertFindings(report.findings);
 
+  const run: SarifRun = {
+    tool: {
+      driver: {
+        name: 'agent-memory-guard',
+        version: VERSION,
+        informationUri: 'https://github.com/cisco-ai-defense/agent-memory-guard',
+        rules,
+      },
+    },
+    results,
+  };
+
+  // Attach vector store metadata when available
+  if (isScanReportV2(report) && report.vectorStoreProfiles?.length) {
+    run.properties = {
+      vectorStoreProfiles: report.vectorStoreProfiles.map(p => ({
+        overallRisk: p.overallRisk,
+        inversionRisk: p.inversionRisk,
+        totalVectors: p.store.totalVectors,
+        dimensions: p.store.dimensions,
+        recommendations: p.recommendations,
+      })),
+    };
+  }
+
   const sarif: SarifLog = {
     version: '2.1.0',
     $schema: SARIF_SCHEMA,
-    runs: [
-      {
-        tool: {
-          driver: {
-            name: 'agent-memory-guard',
-            version: VERSION,
-            informationUri: 'https://github.com/cisco-ai-defense/agent-memory-guard',
-            rules,
-          },
-        },
-        results,
-      },
-    ],
+    runs: [run],
   };
 
   return JSON.stringify(sarif, null, 2);

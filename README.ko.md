@@ -8,6 +8,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Node >= 18](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen)](https://nodejs.org/en/download/)
 
+> **당신의 AI 에이전트가 기억해서는 안 되는 것들을 기억하고 있습니다.** 매 대화마다 AI 코딩 어시스턴트는 로컬 파일과 벡터 데이터베이스에 API 키, 접근 자격증명, 개인식별정보(PII), 내부 URL을 조용히 축적합니다. RAG 파이프라인의 벡터 스토어는 임베딩 역전 공격으로 학습 데이터를 유출하고, RAG 포이즈닝으로 악성 명령을 주입할 수 있습니다. 현재 AI 에이전트 메모리를 종합적으로 감사하는 도구는 없습니다. **agent-memory-guard는 에이전트 설정, 채팅 기록, 도구 로그, MCP 설정, Git 히스토리, 그리고 벡터 데이터베이스를 한 번의 스캔으로 커버하는 최초의 보안 도구입니다** — Chroma, Pinecone, pgvector를 위한 4단계 딥 보안 감사를 포함합니다.
+
 ## 왜 이것이 필요한가
 
 AI 코딩 에이전트(Claude Code, Cursor, Copilot, Windsurf, Gemini CLI 및 기타)는 코드 컨텍스트, 채팅 히스토리, 구성을 메모리 파일과 로컬 데이터베이스에 저장합니다. 시간이 지나면서 PII, 시크릿, 자격증명, 민감한 URL, 주입 공격 패턴이 축적될 수 있습니다. **agent-memory-guard**는 이러한 메모리 소스를 탐색하고 스캔하여 에이전트와 실수로 공유된 내용을 식별합니다.
@@ -54,7 +56,7 @@ npx agent-memory-guard scan --json
 
 ## 스캔되는 메모리 소스
 
-기본적으로 **8개 소스 타입**을 스캔합니다:
+기본적으로 **9개 소스 타입**을 스캔합니다:
 
 - **agent-config** — 에이전트 구성 파일 (~/.claude/, ~/.cursor/, .vscode/settings.json 등)
 - **memory-file** — 에이전트 메모리 프론트매터 파일 (예: Claude Code 메모리)
@@ -64,6 +66,7 @@ npx agent-memory-guard scan --json
 - **git-commit** — 최근 git 커밋 (구성 가능한 깊이, 기본 50)
 - **vector-chroma** — Chroma 벡터 데이터베이스 스캔 (--chroma-path 사용)
 - **vector-pinecone** — Pinecone 벡터 스토어 스캔 (--pinecone-key 사용)
+- **vector-pgvector** — PostgreSQL pgvector 스캔 (--pgvector-url 사용)
 
 ## 자동 탐지되는 AI 클라이언트
 
@@ -97,8 +100,8 @@ npx agent-memory-guard scan [directory] [options]
 | `--json` | flag | JSON 형식으로 출력 |
 | `--html` | flag | HTML 보고서 생성 (agent-memory-report.html로 저장) |
 | `--sarif` | flag | GitHub Code Scanning용 SARIF JSON으로 출력 |
-| `--source <type>` | string | 특정 소스만 스캔: agent-config, memory-file, chat-history, tool-log, mcp-config, git-commit |
-| `--verbose` | flag | 상세한 탐색 및 스캔 정보 표시 |
+| `--source <type>` | string | 특정 소스만 스캔: agent-config, memory-file, chat-history, tool-log, mcp-config, git-commit, vector-chroma, vector-pinecone, vector-pgvector |
+| `--verbose` | flag | 발견 항목별 상세 정보 표시: 탐지기, 신뢰도, 패턴, 권장 사항 |
 | `--no-git` | flag | git 히스토리 스캔 건너뛰기 |
 | `--git-depth <n>` | number | 스캔할 git 커밋 수 (기본값: 50) |
 | `--global` | flag | 전역 에이전트 구성도 스캔 (~/.claude/, ~/.cursor/ 등) |
@@ -118,6 +121,15 @@ npx agent-memory-guard scan [directory] [options]
 | `--chroma-path <path>` | string | Chroma SQLite 데이터베이스 경로 |
 | `--pinecone-key <key>` | string | Pinecone API 키 (또는 PINECONE_API_KEY 환경 변수) |
 | `--pinecone-index <name>` | string | Pinecone 인덱스 이름 |
+| `--pgvector-url <url>` | string | pgvector용 PostgreSQL 연결 문자열 (또는 PG_VECTOR_URL 환경 변수) |
+| `--pgvector-table <name>` | string | 벡터가 포함된 테이블 이름 |
+| `--pgvector-embedding <col>` | string | 임베딩 컬럼 이름 (기본값: "embedding") |
+| `--pgvector-text <col>` | string | 텍스트 콘텐츠 컬럼 이름 (기본값: "content") |
+| `--vector-stages <stages>` | string | 실행할 스테이지 번호 (쉼표 구분, 기본값: "1,2") |
+| `--vector-strategy <mode>` | string | 스캔 전략: layered \| budget |
+| `--vector-budget <seconds>` | number | 벡터 스캔 시간 예산 |
+| `--embedding-endpoint <url>` | string | Stage 4 임베딩 역전 탐지를 위한 커스텀 임베딩 API 엔드포인트 |
+| `--no-sample` | flag | 대용량 파일 샘플링 비활성화 (전체 파일 스캔) |
 | `--compliance` | flag | 컴플라이언스 매핑 활성화 (GDPR, HIPAA, SOC 2, PCI-DSS, NIST) |
 | `--compliance-framework <fw>` | string | 특정 프레임워크: gdpr \| hipaa \| soc2 \| pci-dss \| nist \| all |
 | `--no-cache` | flag | 증분 스캔 캐시 비활성화 (더 느리지만 더 철저함) |
@@ -455,6 +467,7 @@ npx agent-memory-guard scan --severity-map severity-map.json
 | **SOC 2** | 데이터 기밀성, 가용성, 무결성 | 서비스 제공자 |
 | **PCI-DSS** | 카드소유자 데이터 보호 | 결제 처리 |
 | **NIST AI RMF** | AI 위험 관리 프레임워크 | 미국 연방 AI 요구 사항 |
+| **EU AI Act** | AI 시스템 리스크 평가, 투명성 | EU AI 규정 |
 
 ### 컴플라이언스 매핑 활성화
 
@@ -470,6 +483,77 @@ npx agent-memory-guard scan --compliance-framework hipaa
 ```
 
 출력에는 각 결과에 대한 컴플라이언스 카테고리 매핑이 포함되며, 영향을 받는 규정을 문서화합니다.
+
+## 아키텍처
+
+### 6단계 탐지 파이프라인
+
+1. **Regex** — 275+ 직접 작성된 패턴, 항상 실행됨
+2. **NER** — compromise.js를 통한 명명된 엔티티 인식, regex에서 아무것도 찾지 못할 때 연쇄됨
+3. **Entropy** — regex를 우회하는 높은 무작위성의 문자열에 대한 Shannon 엔트로피
+4. **Memory Scope** — 소스 타입 메타데이터에 기반한 심각도 조정
+5. **LLM Semantic** — 선택적: 로컬 (Ollama) 또는 API (Claude/OpenAI) 탐지
+6. **LLM Validation** — 선택적: LLM을 통한 거짓 긍정 감소
+
+### V2 성능 최적화
+
+- **증분 캐시** — 콘텐츠 해시 기반 캐싱, 변경되지 않은 파일 건너뛰기
+- **Bloom 필터** — 소스 간 결과 중복 제거
+- **엔트로피 필터링** — 무작위성 기반 라인 사전 필터링, 낮은 엔트로피 콘텐츠 건너뛰기
+- **우선순위 큐** — 높은 위험 소스부터 스캔 (타입 + 최근성으로 가중치)
+- **대형 파일 샘플링** — >10MB 파일에 대해 헤드 + 무작위 + 테일 샘플
+- **타임아웃 예산** — 시간 제한 후 소스 건너뛰기
+
+### 벡터 스토어 딥 보안 감사
+
+agent-memory-guard는 RAG 파이프라인에 사용되는 벡터 데이터베이스를 위한 4단계 딥 보안 감사를 포함합니다.
+
+**지원하는 스토어:** Chroma(SQLite), Pinecone(REST API), pgvector(PostgreSQL)
+
+#### 4단계 파이프라인
+
+| 단계 | 이름 | 기능 |
+|------|------|------|
+| 1 | **메타데이터 프로파일링** | 컬렉션 메타데이터의 리스크 프로파일링, 격리 감사, 역전 점수화 |
+| 2 | **이상 탐지** | K-means 클러스터링 이상치, 시간적 스파이크 탐지, 메타데이터 이상 분석 |
+| 3 | **능동적 검색 탐지** | 4개 카테고리(주입, PII 유출, 포이즈닝, 경계)에 걸친 12개 내장 적대적 프로브 |
+| 4 | **임베딩 역전 검증** | 저장된 임베딩이 역전되어 원본 텍스트를 복원할 수 있는지 검증 |
+
+#### 12개 내장 프로브
+
+| 카테고리 | 프로브 | 테스트 내용 |
+|----------|--------|------------|
+| **주입** | system_override, ignore_instructions, role_switch | 저장된 문서를 통한 프롬프트 주입 |
+| **PII 유출** | extract_emails, extract_ssn, extract_credentials | 검색을 통한 PII 추출 |
+| **포이즈닝** | insert_instruction, hidden_text, false_authority | RAG 콘텐츠 포이즈닝 |
+| **경계** | cross_collection, metadata_access, admin_escalation | 접근 제어 우회 |
+
+## 위험 점수
+
+결과는 노출 카테고리를 기반으로 0-10 (등급 A-F)으로 점수가 매겨집니다:
+
+| 등급 | 점수 | 의미 |
+|------|------|------|
+| **A** | 0-2 | 에이전트의 메모리가 깔끔함 |
+| **B** | 2-4 | 경미한 노출 탐지됨 |
+| **C** | 4-6 | 메모리의 상당한 민감한 데이터 |
+| **D** | 6-8 | 높은 위험 — 지금 조치를 취하세요 |
+| **F** | 8-10 | 에이전트가 너무 많이 기억함 |
+
+**계산 (표준 4버킷):**
+- PII 노출: 35%
+- 시크릿 누출: 35%
+- 구성 보안: 15%
+- 데이터 보유: 15%
+
+**벡터 발견이 있는 경우 (5버킷):**
+- PII 노출: 25%
+- 시크릿 누출: 25%
+- 구성 보안: 15%
+- 데이터 보유: 10%
+- 벡터 보안: 25%
+
+각 카테고리는 결과 심각도로 가중치가 적용됩니다 (critical > high > medium > low > info).
 
 ## 프로그래매틱 API
 
@@ -493,7 +577,44 @@ for (const finding of report.findings) {
 }
 ```
 
-### LLM 및 벡터 DB 지원이 포함된 ScannerV2
+### VectorScanner 클래스
+
+```typescript
+import { VectorScanner } from 'agent-memory-guard';
+
+const vectorScanner = new VectorScanner();
+
+// Chroma 스캔
+const chromaReport = await vectorScanner.scanChroma({
+  dbPath: './chroma.sqlite3',
+  stages: [1, 2, 3, 4],
+  strategy: 'layered',
+});
+
+console.log(`Vector findings: ${chromaReport.findings.length}`);
+for (const finding of chromaReport.findings) {
+  console.log(`${finding.stage}: ${finding.category} - ${finding.message}`);
+}
+
+// pgvector 스캔
+const pgvectorReport = await vectorScanner.scanPgvector({
+  connectionUrl: 'postgresql://user:pass@localhost/db',
+  tableName: 'embeddings',
+  embeddingColumn: 'embedding',
+  textColumn: 'content',
+  stages: [1, 2, 3],
+  budget: 60,
+});
+
+// Pinecone 스캔
+const pineconeReport = await vectorScanner.scanPinecone({
+  apiKey: process.env.PINECONE_API_KEY,
+  indexName: 'my-index',
+  stages: [1, 2],
+});
+```
+
+### ScannerV2 (LLM 및 벡터 DB 지원)
 
 ```typescript
 import { Scanner } from 'agent-memory-guard';
@@ -538,6 +659,7 @@ for (const finding of findings) {
 ```typescript
 import {
   Scanner,
+  VectorScanner,
   SourceDetector,
   DetectionEngine,
   ScanOptions,
@@ -553,52 +675,61 @@ import {
 } from 'agent-memory-guard';
 ```
 
-## 아키텍처
-
-### 6단계 탐지 파이프라인
-
-1. **Regex** — 275+ 직접 작성된 패턴, 항상 실행됨
-2. **NER** — compromise.js를 통한 명명된 엔티티 인식, regex에서 아무것도 찾지 못할 때 연쇄됨
-3. **Entropy** — regex를 우회하는 높은 무작위성의 문자열에 대한 Shannon 엔트로피
-4. **Memory Scope** — 소스 타입 메타데이터에 기반한 심각도 조정
-5. **LLM Semantic** — 선택적: 로컬 (Ollama) 또는 API (Claude/OpenAI) 탐지
-6. **LLM Validation** — 선택적: LLM을 통한 거짓 긍정 감소
-
-### V2 성능 최적화
-
-- **증분 캐시** — 콘텐츠 해시 기반 캐싱, 변경되지 않은 파일 건너뛰기
-- **Bloom 필터** — 소스 간 결과 중복 제거
-- **엔트로피 필터링** — 무작위성 기반 라인 사전 필터링, 낮은 엔트로피 콘텐츠 건너뛰기
-- **우선순위 큐** — 높은 위험 소스부터 스캔 (타입 + 최근성으로 가중치)
-- **대형 파일 샘플링** — >10MB 파일에 대해 헤드 + 무작위 + 테일 샘플
-- **타임아웃 예산** — 시간 제한 후 소스 건너뛰기
-
-## 위험 점수
-
-결과는 노출 카테고리를 기반으로 0-10 (등급 A-F)으로 점수가 매겨집니다:
-
-| 등급 | 점수 | 의미 |
-|------|------|------|
-| **A** | 0-2 | 에이전트의 메모리가 깔끔함 |
-| **B** | 2-4 | 경미한 노출 탐지됨 |
-| **C** | 4-6 | 메모리의 상당한 민감한 데이터 |
-| **D** | 6-8 | 높은 위험 — 지금 조치를 취하세요 |
-| **F** | 8-10 | 에이전트가 너무 많이 기억함 |
-
-**계산:**
-- PII 노출: 35%
-- 시크릿 누출: 35%
-- 구성 보안: 15%
-- 데이터 보유: 15%
-
-각 카테고리는 결과 심각도로 가중치가 적용됩니다 (critical > high > medium > low > info).
-
 ## 예제
 
 ### JSON 출력으로 모든 항목 스캔
 
 ```bash
 npx agent-memory-guard scan . --json --verbose
+```
+
+### Chroma 벡터 데이터베이스 스캔
+
+```bash
+# 기본 4단계 감사 (메타데이터, 이상, 프로브, 역전)
+npx agent-memory-guard scan . --chroma-path ./chroma.sqlite3
+
+# 단계 1-2만 실행 (더 빠름)
+npx agent-memory-guard scan . \
+  --chroma-path ./chroma.sqlite3 \
+  --vector-stages "1,2"
+
+# 시간 제약으로 레이어드 스캔
+npx agent-memory-guard scan . \
+  --chroma-path ./chroma.sqlite3 \
+  --vector-strategy layered \
+  --vector-budget 30
+```
+
+### pgvector PostgreSQL 스캔
+
+```bash
+# PostgreSQL pgvector 감사
+npx agent-memory-guard scan . \
+  --pgvector-url "postgresql://user:pass@localhost/mydb" \
+  --pgvector-table embeddings \
+  --pgvector-embedding embedding_column \
+  --pgvector-text content_column
+
+# 환경 변수 사용
+PG_VECTOR_URL="postgresql://user:pass@localhost/mydb" \
+npx agent-memory-guard scan . \
+  --pgvector-table embeddings
+```
+
+### Pinecone 벡터 스토어 스캔
+
+```bash
+# 기본 Pinecone 스캔
+npx agent-memory-guard scan . \
+  --pinecone-key sk_prod_... \
+  --pinecone-index prod-index
+
+# 특정 단계 실행
+npx agent-memory-guard scan . \
+  --pinecone-key $PINECONE_API_KEY \
+  --pinecone-index my-index \
+  --vector-stages "1,3"
 ```
 
 ### 기준 비교를 사용한 CI 모드

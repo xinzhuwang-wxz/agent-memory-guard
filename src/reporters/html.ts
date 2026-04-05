@@ -1,4 +1,5 @@
 import type { ScanReport, Severity } from '../types.js';
+import { isScanReportV2 } from '../types.js';
 
 const SEVERITY_ORDER: Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
 
@@ -900,6 +901,57 @@ function generateJS(): string {
   `;
 }
 
+function generateVectorDashboard(report: ScanReport): string {
+  if (!isScanReportV2(report) || !report.vectorStoreProfiles || report.vectorStoreProfiles.length === 0) return '';
+
+  const riskColors: Record<string, string> = {
+    critical: 'var(--critical)',
+    high: 'var(--high)',
+    medium: 'var(--medium)',
+    low: 'var(--low)',
+  };
+
+  const cards = report.vectorStoreProfiles.map(profile => {
+    const storeLabel = profile.store.collections.map(c => escapeHtml(c.name)).join(', ') || 'unknown';
+    const color = riskColors[profile.overallRisk] ?? '#718096';
+    return `
+      <div class="card" style="border-left: 4px solid ${color};">
+        <h4>${storeLabel}</h4>
+        <p><strong>Risk:</strong> <span style="color: ${color}; text-transform: uppercase;">${escapeHtml(profile.overallRisk)}</span></p>
+        <p>${escapeHtml(String(profile.store.totalVectors))} vectors, ${escapeHtml(String(profile.store.dimensions))}d</p>
+        ${profile.recommendations.length > 0 ? `<p class="dim">${escapeHtml(profile.recommendations[0]!)}</p>` : ''}
+      </div>`;
+  }).join('\n');
+
+  let anomalySection = '';
+  if (report.vectorAnomalies && report.vectorAnomalies.length > 0) {
+    anomalySection = `<p>${report.vectorAnomalies.length} anomaly(ies) detected across stores.</p>`;
+  }
+
+  let probeSection = '';
+  if (report.probeResults && report.probeResults.length > 0) {
+    const triggered = report.probeResults.filter(p => p.riskDetected);
+    probeSection = `
+    <div style="margin-top: 1rem;">
+      <strong>Active Probes:</strong> ${triggered.length}/${report.probeResults.length} triggered
+      <table style="width: 100%; margin-top: 0.5rem; border-collapse: collapse;">
+        <tr><th style="text-align:left;padding:4px;border-bottom:1px solid #ddd">Category</th><th style="text-align:left;padding:4px;border-bottom:1px solid #ddd">Severity</th><th style="text-align:left;padding:4px;border-bottom:1px solid #ddd">Description</th></tr>
+        ${triggered.map(p => `<tr><td style="padding:4px">${escapeHtml(p.probe.category)}</td><td style="padding:4px">${escapeHtml(p.severity)}</td><td style="padding:4px">${escapeHtml(p.description.slice(0, 120))}</td></tr>`).join('\n')}
+      </table>
+    </div>`;
+  }
+
+  return `
+  <section>
+    <h3>Vector Security Dashboard</h3>
+    <div style="display: flex; flex-wrap: wrap; gap: 1rem;">
+      ${cards}
+    </div>
+    ${anomalySection}
+    ${probeSection}
+  </section>`;
+}
+
 export function renderHtmlReport(
   report: ScanReport,
   options: { showRaw?: boolean } = {},
@@ -919,6 +971,7 @@ ${generateHeader(report)}
 ${generateSummaryCards(report)}
 ${generateFindings(report, options)}
 ${generateSourceBreakdown(report)}
+${generateVectorDashboard(report)}
 ${generateShareSection(report)}
 ${generateFooter(report)}
   <script>
