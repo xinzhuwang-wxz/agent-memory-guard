@@ -22,15 +22,20 @@ jobs:
         with:
           node-version: '18'
 
-      - name: Scan agent memory
-        run: npx agent-memory-guard scan --sarif > results.sarif
-        continue-on-error: true
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Scan agent memory (SARIF)
+        run: node dist/cli.js scan --sarif > results.sarif || true
 
       - name: Upload SARIF
-        if: always()
-        uses: github/codeql-action/upload-sarif@v3
+        if: always() && hashFiles('results.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: results.sarif
 
       - name: Check for critical findings
-        run: npx agent-memory-guard ci --preset balanced
+        run: node dist/cli.js ci --preset balanced
