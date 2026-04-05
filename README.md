@@ -1,12 +1,19 @@
-[English](README.md) | [中文](README.zh-CN.md) | [한국어](README.ko.md)
+<h1 align="center">agent-memory-guard</h1>
 
-# agent-memory-guard
+<p align="center">
+  <strong>Scan your AI agent's memory for PII, secrets, and sensitive data. One command, zero config.</strong>
+</p>
 
-**Scan your AI agent's memory for PII, secrets, and sensitive data. One command, zero config.**
+<p align="center">
+  <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
+  <a href="https://nodejs.org/en/download/"><img src="https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen" alt="Node >= 18"></a>
+  <a href="https://www.npmjs.com/package/agent-memory-guard"><img src="https://img.shields.io/npm/v/agent-memory-guard" alt="npm version"></a>
+  <img src="https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white" alt="TypeScript 5.x">
+</p>
 
-[![npm version](https://img.shields.io/npm/v/agent-memory-guard)](https://www.npmjs.com/package/agent-memory-guard)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Node >= 18](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen)](https://nodejs.org/en/download/)
+<p align="center">
+  <strong>English</strong> · <a href="README.zh-CN.md">中文</a> · <a href="README.ko.md">한국어</a>
+</p>
 
 ## The threat: AI agents are memory silos
 

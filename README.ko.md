@@ -1,12 +1,19 @@
-[English](README.md) | [中文](README.zh-CN.md) | **한국어**
+<h1 align="center">agent-memory-guard</h1>
 
-# agent-memory-guard
+<p align="center">
+  <strong>AI 에이전트의 메모리에서 PII, 시크릿, 민감한 데이터를 스캔합니다. 한 명령, 구성 없음.</strong>
+</p>
 
-**AI 에이전트의 메모리에서 PII, 시크릿, 민감한 데이터를 스캔합니다. 한 명령, 구성 없음.**
+<p align="center">
+  <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
+  <a href="https://nodejs.org/en/download/"><img src="https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen" alt="Node >= 18"></a>
+  <a href="https://www.npmjs.com/package/agent-memory-guard"><img src="https://img.shields.io/npm/v/agent-memory-guard" alt="npm version"></a>
+  <img src="https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white" alt="TypeScript 5.x">
+</p>
 
-[![npm version](https://img.shields.io/npm/v/agent-memory-guard)](https://www.npmjs.com/package/agent-memory-guard)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Node >= 18](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen)](https://nodejs.org/en/download/)
+<p align="center">
+  <a href="README.md">English</a> · <a href="README.zh-CN.md">中文</a> · <strong>한국어</strong>
+</p>
 
 > **당신의 AI 에이전트가 기억해서는 안 되는 것들을 기억하고 있습니다.** 매 대화마다 AI 코딩 어시스턴트는 로컬 파일과 벡터 데이터베이스에 API 키, 접근 자격증명, 개인식별정보(PII), 내부 URL을 조용히 축적합니다. RAG 파이프라인의 벡터 스토어는 임베딩 역전 공격으로 학습 데이터를 유출하고, RAG 포이즈닝으로 악성 명령을 주입할 수 있습니다. 현재 AI 에이전트 메모리를 종합적으로 감사하는 도구는 없습니다. **agent-memory-guard는 에이전트 설정, 채팅 기록, 도구 로그, MCP 설정, Git 히스토리, 그리고 벡터 데이터베이스를 한 번의 스캔으로 커버하는 최초의 보안 도구입니다** — Chroma, Pinecone, pgvector를 위한 4단계 딥 보안 감사를 포함합니다.
 

@@ -1,12 +1,19 @@
-[English](README.md) | **中文** | [한국어](README.ko.md)
+<h1 align="center">agent-memory-guard</h1>
 
-# agent-memory-guard
+<p align="center">
+  <strong>扫描您的 AI 代理内存，查找 PII、密钥和敏感数据。一条命令，零配置。</strong>
+</p>
 
-**扫描您的 AI 代理内存，查找 PII、密钥和敏感数据。一条命令，零配置。**
+<p align="center">
+  <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
+  <a href="https://nodejs.org/en/download/"><img src="https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen" alt="Node >= 18"></a>
+  <a href="https://www.npmjs.com/package/agent-memory-guard"><img src="https://img.shields.io/npm/v/agent-memory-guard" alt="npm version"></a>
+  <img src="https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white" alt="TypeScript 5.x">
+</p>
 
-[![npm version](https://img.shields.io/npm/v/agent-memory-guard)](https://www.npmjs.com/package/agent-memory-guard)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Node >= 18](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen)](https://nodejs.org/en/download/)
+<p align="center">
+  <a href="README.md">English</a> · <strong>中文</strong> · <a href="README.ko.md">한국어</a>
+</p>
 
 ## 威胁警告
 
